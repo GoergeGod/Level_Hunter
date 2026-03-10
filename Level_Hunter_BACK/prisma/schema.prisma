@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  martialArts      UserMartialArt[]
+  createdArts      MartialArt[]
+  createdSkills    Skill[]
+  createdSubSkills SubSkill[]
+  resetTokens      PasswordResetToken[]
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  token     String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model MartialArt {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isPreset    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy   User?   @relation(fields: [createdById], references: [id])
+  createdById String?
+
+  skills   Skill[]
+  userArts UserMartialArt[]
+}
+
+model Skill {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  isPreset    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  martialArt   MartialArt @relation(fields: [martialArtId], references: [id])
+  martialArtId String
+
+  createdBy   User?   @relation(fields: [createdById], references: [id])
+  createdById String?
+
+  subSkills    SubSkill[]
+  userProgress UserSkillProgress[]
+
+  @@unique([name, martialArtId])
+}
+
+model SubSkill {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  isPreset    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  skill   Skill  @relation(fields: [skillId], references: [id])
+  skillId String
+
+  createdBy   User?   @relation(fields: [createdById], references: [id])
+  createdById String?
+
+  userChecks        UserSubSkillCheck[]
+  sessionPractices  SessionSubSkillPractice[]
+
+  @@unique([name, skillId])
+}
+
+model UserMartialArt {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String
+
+  martialArt   MartialArt @relation(fields: [martialArtId], references: [id])
+  martialArtId String
+
+  skillProgress UserSkillProgress[]
+  sessions      TrainingSession[]
+
+  @@unique([userId, martialArtId])
+}
+
+model UserSkillProgress {
+  id         String     @id @default(cuid())
+  level      SkillLevel @default(BEGINNER)
+  percentage Int        @default(0)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  userMartialArt   UserMartialArt @relation(fields: [userMartialArtId], references: [id])
+  userMartialArtId String
+
+  skill   Skill  @relation(fields: [skillId], references: [id])
+  skillId String
+
+  subSkillChecks UserSubSkillCheck[]
+
+  @@unique([userMartialArtId, skillId])
+}
+
+model UserSubSkillCheck {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  userSkillProgress   UserSkillProgress @relation(fields: [userSkillProgressId], references: [id])
+  userSkillProgressId String
+
+  subSkill   SubSkill @relation(fields: [subSkillId], references: [id])
+  subSkillId String
+
+  @@unique([userSkillProgressId, subSkillId])
+}
+
+model TrainingSession {
+  id          String   @id @default(cuid())
+  date        DateTime @default(now())
+  durationMin Int
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userMartialArt   UserMartialArt @relation(fields: [userMartialArtId], references: [id])
+  userMartialArtId String
+
+  practicedSubSkills SessionSubSkillPractice[]
+}
+
+model SessionSubSkillPractice {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  session   TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sessionId String
+
+  subSkill   SubSkill @relation(fields: [subSkillId], references: [id])
+  subSkillId String
+
+  @@unique([sessionId, subSkillId])
+}
